@@ -138,3 +138,65 @@ O projeto inclui **`vercel.json`** já configurado (`framework: vite`, `buildCom
 1. Importa o repositório na Vercel (New Project → Import) — deteta Vite automaticamente; mantém os comandos do `vercel.json`.
 2. Faz deploy. A PWA fica em HTTPS, condição necessária para instalação no Android e registo do Service Worker.
 3. No Android, abre o URL da Vercel no Chrome → menu **⋮** → **Instalar aplicação**.
+
+
+---
+
+## 8. Estabilização v1.2 — branch `chore/stability-storage-ci`
+
+### Persistência e recuperação
+- Mantido o `localStorage` como cópia síncrona principal para não bloquear a abertura da aplicação.
+- Adicionado espelho independente em **IndexedDB** (`m-app-storage`), atualizado sempre que o estado é guardado.
+- No arranque, o M tenta recuperar o último snapshot do IndexedDB apenas quando a cópia principal está ausente ou inválida; a hidratação termina antes de permitir uma nova gravação, evitando sobrescrever prematuramente a cópia recuperável.
+- Dados JSON corrompidos no `localStorage` são preservados em `m_app_state_recovery_v1` antes de iniciar o estado seguro.
+- A gravação continua a funcionar se o `localStorage` estiver indisponível, usando o espelho IndexedDB quando suportado pelo navegador.
+- Limitação: IndexedDB e localStorage continuam locais ao dispositivo/origem. Não substituem sincronização remota nem backup externo; o utilizador deve continuar a exportar backups periodicamente.
+
+### Importação e integridade
+- Backups passam por validação estrutural antes de serem aceites.
+- Estado importado é normalizado através de `sanitizeAppState`, incluindo minutos, coleções, sessão ativa e definições.
+- Categorias predefinidas são repostas se um backup vier sem categorias.
+- Estruturas inválidas deixam de entrar diretamente no estado React.
+
+### PWA e atualização
+- Cache do Service Worker atualizado para `m-app-shell-v3`, forçando substituição do cache antigo.
+- Navegações usam estratégia network-first, permitindo receber o HTML mais recente após um deploy e mantendo fallback offline.
+- Recursos estáticos usam cache-first com atualização em segundo plano.
+- `index.html` recebe `Cache-Control: public, max-age=0, must-revalidate` na Vercel.
+
+### Qualidade automatizada
+- Adicionados testes unitários para importação/sanitização e regras de consistência.
+- Scripts `npm run typecheck` e `npm test`.
+- Workflow GitHub Actions executa TypeScript, testes e build em Node 22 para pushes na branch de manutenção e pull requests para `main`.
+- A execução efetiva dos testes e build deve ser confirmada no resultado do GitHub Actions após o push; a criação dos testes, por si só, não significa que passaram.
+
+### Vercel
+- Configuração do projeto ajustada para Node.js 22.x, versão LTS suportada e compatível com Vite 7.
+- SSO Protection alterada de `all_except_custom_domains` para `preview`: previews continuam protegidos, enquanto os deployments de produção deixam de exigir autenticação da equipa. O domínio público de produção mantém-se acessível.
+- Esta alteração não desativa a proteção de previews nem cria autenticação própria para dados pessoais. O M continua a guardar dados localmente no dispositivo.
+
+
+### Revisão de robustez antes da integração
+- Workflow passou a usar `npm ci`, respeitando o lockfile, e executa auditoria de dependências com bloqueio para severidade alta ou crítica.
+- Corrigido o nome do projeto no cabeçalho do `package-lock.json`, mantendo manifesto e lockfile coerentes.
+- A sanitização volta às categorias predefinidas quando todas as categorias importadas são inválidas (não apenas quando a lista está vazia).
+- O Service Worker deixa de devolver indevidamente `index.html` como resposta de recursos estáticos que não estejam em cache quando offline.
+- A auditoria de segurança é um gate do CI: se indicar vulnerabilidades altas/críticas, o merge fica bloqueado até análise e correção compatível.
+
+
+### Auditoria de dependências — correção em curso
+- A auditoria real do CI identificou vulnerabilidades em `vite` (incluindo uma crítica no servidor de desenvolvimento), `browserslist`, `esbuild`, `nanoid`, `postcss`, `semver`, `source-map-js` e `baseline-browser-mapping`.
+- Atualizado o Vite para a versão corretiva indicada pelo próprio relatório de auditoria (`7.3.8`).
+- O workflow atualiza apenas dependências transitivas com correções não-breaking (`npm audit fix --package-lock-only`), regista o lockfile atualizado e volta a instalar com `npm ci`.
+- O gate de segurança exige auditoria sem vulnerabilidades altas/críticas. Não é utilizado `--force`.
+- A integração e publicação ficam condicionadas ao CI completo passar, incluindo a auditoria.
+
+
+### Resultado final da auditoria de segurança
+- `npm audit fix --package-lock-only` atualizou o lockfile sem usar `--force`; a atualização foi registada na branch.
+- Vite atualizado para `7.3.8`, corrigindo os avisos associados ao servidor de desenvolvimento.
+- Validação após reinstalação limpa com `npm ci`: **0 vulnerabilidades** no relatório npm audit.
+- TypeScript: aprovado.
+- Testes: 8/8 aprovados.
+- Build Vite de produção: aprovado (Vite 7.3.8).
+- O merge só deve ocorrer após o CI do commit final da branch confirmar novamente estes resultados.

@@ -12,6 +12,7 @@ import {
   createInitialState,
   loadAppState,
   saveAppState,
+  restoreAppStateFromIndexedDB,
 } from './services/storage';
 import {
   generateId,
@@ -48,6 +49,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export default function App() {
   const [state, setState] = useState<MAppState>(() => loadAppState());
+  const [storageReady, setStorageReady] = useState(false);
   const [todayKey, setTodayKey] = useState<string>(() => toDateKey());
   const [page, setPage] = useState<'home' | 'profile'>('home');
   const [selectedPriorityId, setSelectedPriorityId] = useState<string | null>(null);
@@ -92,10 +94,21 @@ export default function App() {
     []
   );
 
-  // Persist every state change immediately to localStorage
+  // Restore the independent IndexedDB copy before the first write can replace it.
   useEffect(() => {
-    saveAppState(state);
-  }, [state]);
+    let cancelled = false;
+    void restoreAppStateFromIndexedDB().then((restored) => {
+      if (cancelled) return;
+      if (restored) setState(restored);
+      setStorageReady(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Keep a synchronous local copy and an independent IndexedDB snapshot.
+  useEffect(() => {
+    if (storageReady) saveAppState(state);
+  }, [state, storageReady]);
 
   // Keep todayKey fresh across midnight
   useEffect(() => {
