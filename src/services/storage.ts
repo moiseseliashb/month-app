@@ -58,9 +58,12 @@ export function sanitizeAppState(state: MAppState): MAppState {
     ...defaults,
     ...state,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    categories: Array.isArray(state.categories) && state.categories.length
-      ? state.categories.filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string')
-      : defaults.categories,
+    categories: (() => {
+      const valid = Array.isArray(state.categories)
+        ? state.categories.filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string')
+        : [];
+      return valid.length ? valid : defaults.categories;
+    })(),
     activities: (Array.isArray(state.activities) ? state.activities : []).filter(
       (item) => item && typeof item.id === 'string' && typeof item.categoryId === 'string' && typeof item.title === 'string'
     ).map((activity) => ({
