@@ -48,7 +48,7 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       });
-      return cached || refresh.catch(() => caches.match('/index.html'));
+      return cached || refresh.catch(() => Response.error());
     })
   );
 });
