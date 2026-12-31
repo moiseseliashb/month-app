@@ -23,6 +23,7 @@ jobs:
       - name: Refresh non-breaking security fixes
         run: npm audit fix --package-lock-only
       - name: Commit refreshed lockfile when needed
+        if: github.event_name == 'push'
         run: |
           if ! git diff --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
