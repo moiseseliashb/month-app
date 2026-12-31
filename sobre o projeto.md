@@ -210,3 +210,40 @@ O projeto inclui **`vercel.json`** já configurado (`framework: vite`, `buildCom
 - Aliases de produção atribuídos: `month-app.vercel.app`, `month-app-info-ao.vercel.app` e `month-app-git-main-info-ao.vercel.app`.
 - Proteção SSO mantida apenas para previews; produção não exige autenticação da equipa.
 - A verificação automatizada externa não conseguiu abrir a página por HTTP, portanto a disponibilidade pública deve ser confirmada também no navegador real e no dispositivo Android.
+
+
+---
+
+## 9. Evolução para sincronização na nuvem — Firebase (31/12/2026)
+
+### Decisão arquitetural
+- Backend escolhido: **Firebase**, usando **Firebase Authentication** para identidade e **Cloud Firestore** para dados remotos.
+- A escolha do Firestore considera sincronização em tempo real, SDK Web, segurança por Firebase Security Rules e suporte offline no navegador. A quota gratuita documentada inclui 1 GiB de armazenamento, 50.000 leituras/dia, 20.000 gravações/dia, 20.000 eliminações/dia e 10 GiB/mês de transferência; quotas e custos devem ser acompanhados no Console Google Cloud.
+- O Firestore Web tem persistência offline desativada por padrão; a implementação deve configurá-la explicitamente e avaliar o comportamento de múltiplas abas/dispositivos. O cache persistente pode manter dados no dispositivo partilhado, pelo que a aplicação deverá explicar o uso em dispositivos confiáveis e limpar/encerrar sessão de forma segura.
+- O M mantém **localStorage + IndexedDB** como camada local e mecanismo de recuperação. A sincronização remota será uma camada adicional; nunca substituirá nem apagará automaticamente o snapshot local existente.
+
+### Regras de migração e sincronização
+- A conta autenticada terá um documento de perfil e dados isolados por UID.
+- As regras Firestore deverão verificar o UID autenticado em cada caminho/documento; não basta exigir utilizador autenticado.
+- A migração inicial será explícita, idempotente e precedida de cópia de segurança. O estado local só será marcado como migrado depois de confirmação de gravação e leitura/validação remota.
+- Sincronização com versão/revisão e timestamps; conflitos não serão resolvidos silenciosamente com last write wins para todo o estado. A política será definida por documento/entidade e testada antes de ativar escrita remota geral.
+- Exportação/importação JSON continuará disponível.
+- Não guardar service-account credentials, chaves privadas ou segredos no frontend. A configuração Firebase Web contém identificadores públicos, mas a proteção real depende de Authentication, Security Rules, App Check quando aplicável e limites de abuso.
+- Não alterar a interface aprovada além dos elementos indispensáveis de conta/sincronização, mantendo o design Liquid Glass.
+
+### Fases de implementação
+1. Criar projeto Firebase e aplicação Web no Console; selecionar Firestore Native mode e região adequada após confirmar disponibilidade/latência. Não ativar plano pago nem associar faturação sem autorização explícita.
+2. Registar configuração Web e domínio de produção autorizado; configurar variáveis VITE_FIREBASE_* na Vercel e ambiente local.
+3. Integrar SDK modular Firebase, Authentication e inicialização segura do Firestore.
+4. Definir modelo de dados, Security Rules e testes de autorização.
+5. Implementar conta, sessão e migração local protegida.
+6. Implementar sincronização offline-first, tratamento de conflitos, logout e recuperação.
+7. Testar Android/Chrome, desktop, modo offline, duas sessões, dados antigos, import/export e regras negativas antes do deploy.
+
+### Estado em 31/12/2026
+- Repositório: moiseseliashb/month-app.
+- Branch de trabalho criada: feat/firebase-cloud-sync.
+- Código atual analisado: React 19 + TypeScript + Vite 7; estado central em src/App.tsx; armazenamento em src/services/storage.ts; tipos em src/types/m.ts.
+- Dados locais antigos continuam no armazenamento do navegador; ainda não foi feita qualquer migração, alteração de UI, ligação Firebase ou escrita remota.
+- Próximo bloqueio operacional: o proprietário deve criar o projeto Firebase no Console e fornecer a configuração da aplicação Web (apiKey, authDomain, projectId, appId e demais campos disponibilizados). Estes valores de configuração Web não são credenciais administrativas; nunca fornecer service account/private key.
+- A quota gratuita não é garantia de custo zero em qualquer cenário: recursos específicos exigem Blaze e o consumo acima das quotas gratuitas pode exigir faturação. Confirmar plano/alertas antes de ativar funcionalidades pagas.
