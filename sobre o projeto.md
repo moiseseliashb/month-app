@@ -190,3 +190,13 @@ O projeto inclui **`vercel.json`** já configurado (`framework: vite`, `buildCom
 - O workflow atualiza apenas dependências transitivas com correções não-breaking (`npm audit fix --package-lock-only`), regista o lockfile atualizado e volta a instalar com `npm ci`.
 - O gate de segurança exige auditoria sem vulnerabilidades altas/críticas. Não é utilizado `--force`.
 - A integração e publicação ficam condicionadas ao CI completo passar, incluindo a auditoria.
+
+
+### Resultado final da auditoria de segurança
+- `npm audit fix --package-lock-only` atualizou o lockfile sem usar `--force`; a atualização foi registada na branch.
+- Vite atualizado para `7.3.8`, corrigindo os avisos associados ao servidor de desenvolvimento.
+- Validação após reinstalação limpa com `npm ci`: **0 vulnerabilidades** no relatório npm audit.
+- TypeScript: aprovado.
+- Testes: 8/8 aprovados.
+- Build Vite de produção: aprovado (Vite 7.3.8).
+- O merge só deve ocorrer após o CI do commit final da branch confirmar novamente estes resultados.
