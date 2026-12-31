@@ -38,6 +38,12 @@ describe('M storage safety', () => {
     expect(parseImportedState(JSON.stringify(state))?.categories.length).toBeGreaterThan(0);
   });
 
+  it('falls back to defaults when every imported category is invalid', () => {
+    const state = createInitialState();
+    const dirty = { ...state, categories: [{ id: 12, name: null }] };
+    expect(sanitizeAppState(dirty as never).categories.length).toBeGreaterThan(0);
+  });
+
   it('normalizes invalid collections without throwing', () => {
     const state = createInitialState();
     const dirty = { ...state, activities: [null, { id: 'ok', categoryId: 'cat_books', title: 'Ler' }] };
