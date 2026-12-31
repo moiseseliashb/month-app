@@ -174,3 +174,11 @@ O projeto inclui **`vercel.json`** já configurado (`framework: vite`, `buildCom
 - Configuração do projeto ajustada para Node.js 22.x, versão LTS suportada e compatível com Vite 7.
 - SSO Protection alterada de `all_except_custom_domains` para `preview`: previews continuam protegidos, enquanto os deployments de produção deixam de exigir autenticação da equipa. O domínio público de produção mantém-se acessível.
 - Esta alteração não desativa a proteção de previews nem cria autenticação própria para dados pessoais. O M continua a guardar dados localmente no dispositivo.
+
+
+### Revisão de robustez antes da integração
+- Workflow passou a usar `npm ci`, respeitando o lockfile, e executa auditoria de dependências com bloqueio para severidade alta ou crítica.
+- Corrigido o nome do projeto no cabeçalho do `package-lock.json`, mantendo manifesto e lockfile coerentes.
+- A sanitização volta às categorias predefinidas quando todas as categorias importadas são inválidas (não apenas quando a lista está vazia).
+- O Service Worker deixa de devolver indevidamente `index.html` como resposta de recursos estáticos que não estejam em cache quando offline.
+- A auditoria de segurança é um gate do CI: se indicar vulnerabilidades altas/críticas, o merge fica bloqueado até análise e correção compatível.
