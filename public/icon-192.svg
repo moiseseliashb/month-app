@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111111" />
+      <stop offset="100%" stop-color="#000000" />
+    </linearGradient>
+    <linearGradient id="mGrad" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#DDD6FE" />
+      <stop offset="45%" stop-color="#8B5CF6" />
+      <stop offset="100%" stop-color="#6D28D9" />
+    </linearGradient>
+    <filter id="underShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" />
+    </filter>
+  </defs>
+
+  <rect x="6" y="6" width="180" height="180" rx="44" fill="url(#bgGrad)" />
+  <rect x="7.5" y="7.5" width="177" height="177" rx="42.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="2" />
+
+  <ellipse cx="96" cy="148" rx="48" ry="9" fill="#000000" opacity="0.85" filter="url(#underShadow)" />
+
+  <g transform="translate(96 92) skewX(20) translate(-96 -92)">
+    <path
+      d="M44 132 L44 54 L64 54 L96 98 L128 54 L148 54 L148 132 L129 132 L129 85 L101 122 L91 122 L63 85 L63 132 Z"
+      fill="url(#mGrad)"
+    />
+    <path
+      d="M44 54 L64 54 L96 98 L128 54 L148 54"
+      fill="none"
+      stroke="#FFFFFF"
+      stroke-opacity="0.35"
+      stroke-width="1.5"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>

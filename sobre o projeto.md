@@ -1,0 +1,140 @@
+# Sobre o Projeto M — Documentação Técnica & Arquitetural (MVP v1.0)
+
+## 1. Visão do Produto
+
+**M** é uma aplicação mobile-first de gestão de compromissos pessoais, execução focada e desenvolvimento contínuo. Ao contrário de listas de tarefas convencionais, o M mede a diferença real entre o que foi planeado e o que foi efetivamente executado, através de sessões manuais sem pausa, registo de progresso concreto, sistema de consistência com recuperação realista e pontuação transparente por categoria.
+
+---
+
+## 2. Decisão Tecnológica & Arquitetura
+
+Para garantir uma **primeira versão funcional e instalável em Android** com rapidez, zero dependência de backend/autenticação desnecessária e funcionamento 100% offline, o MVP foi construído como uma **Progressive Web App (PWA) Mobile-First** em **React + TypeScript + Vite + Tailwind CSS**, com separação estrita entre domínio de negócio e interface:
+
+```
+├── index.html                          # Meta tags PWA Android, fontes, viewport seguro
+├── public/
+│   ├── manifest.json                   # Manifesto instalável Android (standalone, ícones)
+│   ├── sw.js                           # Service Worker cache-first/stale-while-revalidate (offline)
+│   ├── icon-192.svg                    # Ícone M inclinado ~20° com sombra inferior (192×192)
+│   └── icon-512.svg                    # Ícone M inclinado ~20° com sombra inferior (512×512)
+├── src/
+│   ├── types/
+│   │   └── m.ts                        # Modelos de domínio tipados (Category, Activity, SessionRecord, ScoreReport...)
+│   ├── services/                       # Camada pura de domínio (reutilizável em futura app nativa)
+│   │   ├── storage.ts                  # Persistência local versionada (localStorage) + export/import JSON
+│   │   ├── dateUtils.ts                # Datas locais YYYY-MM-DD (sem desvios UTC em Africa/Luanda / Lisboa)
+│   │   ├── consistencyEngine.ts        # Sequências, Dia recuperado, quebra após 2 falhas, métricas de Livros
+│   │   ├── scoringEngine.ts            # Fórmula 35/25/25/15 adaptada por tipo + drivers explicáveis + competências
+│   │   ├── personalityEngine.ts        # Motor de mensagens contextuais (Ácido, Estoico, Socrático, Silencioso)
+│   │   ├── accentStyles.ts             # Sistema cromático Liquid Glass (roxo, orquídea, ciano, esmeralda, âmbar, rosa)
+│   │   └── notifications.ts            # Sinais sonoros subtis via Web Audio API (configurável)
+│   ├── components/
+│   │   ├── LiquidBackground.tsx        # Fundo obsidian com refração líquida subtil
+│   │   ├── MLogo.tsx                   # Emblema vetorial M inclinado ~20° à esquerda com sombra inferior
+│   │   ├── TopBar.tsx                  # Experiência B: Avatar (Perfil) · M/Tempo · Menu 3 barras
+│   │   ├── HomeView.tsx                # Experiência B: Atividade prioritária + COMEÇAR + Próxima atividade
+│   │   ├── SessionRunner.tsx           # Cronómetro focado SEM PAUSA + proteção anti-esquecimento + registo pós-sessão
+│   │   ├── ActivityFormModal.tsx       # Criação de compromissos por categoria (com bloqueio de 1 ativa/categoria)
+│   │   ├── ActivityDetailModal.tsx     # Progresso, 4 pilares de pontuação, linha temporal 10 dias, sessões, cancelar
+│   │   ├── NextActivityPromptModal.tsx # Continuidade nos últimos 3 ou 7 dias (zero intervalos vazios)
+│   │   ├── ProfileView.tsx             # Perfil, tempo real, sequências, competências reais e histórico filtrável
+│   │   ├── CategoriesManagerModal.tsx  # Gestão de categorias, prioridades e criação de novas categorias
+│   │   ├── SettingsModal.tsx           # Tempo diário, personalidade, anti-inflação, backup JSON, som
+│   │   ├── InstallAndroidModal.tsx     # Guia e prompt nativo de instalação Android PWA
+│   │   ├── MenuDrawer.tsx              # Menu lateral de três barras
+│   │   └── ToastBanner.tsx             # Feedback tátil discreto de ações reais
+│   └── App.tsx                         # Orquestração de estado, persistência automática e registo do SW
+└── sobre o projeto.md                  # Esta documentação técnica e operacional
+```
+
+### Por que esta arquitetura suporta futura evolução nativa Android?
+Toda a lógica crítica (`consistencyEngine.ts`, `scoringEngine.ts`, `personalityEngine.ts`, `dateUtils.ts` e modelos em `types/m.ts`) é completamente desacoplada do DOM e de React. Numa fase posterior (Kotlin nativo ou Capacitor), estes contratos e testes de domínio podem ser portados ou ligados a plugins nativos de alarmes, widgets e sincronização sem reescrever as regras do produto.
+
+---
+
+## 3. Regras de Negócio & Decisões Implementadas
+
+1. **Uma atividade ativa por categoria**:
+   - Validado tanto na interface (`ActivityFormModal`) como na ação de estado (`App.tsx`).
+   - Categorias diferentes podem manter atividades ativas em simultâneo; a ordem de prioridade define qual aparece em destaque no ecrã principal.
+2. **Sessões manuais sem pausa & Anti-inflação**:
+   - O utilizador inicia manualmente no botão **COMEÇAR**. Não existe botão de pausa.
+   - O timestamp `startedAtMs` fica persistido localmente para não perder precisão se o ecrã bloquear ou o utilizador trocar de aplicação no Android.
+   - Se o tempo exceder o limite seguro (`maxSessionMinutes`, configurável entre 90 e 240 min, ou 2,5× o tempo planeado), o M ativa a proteção contra cronómetro esquecido ligado e limita/valida os minutos creditados antes de guardar.
+   - Sessões demasiado curtas (< 30s) exibem aviso para evitar lixo no histórico.
+3. **Cancelamento definitivo & Honestidade do Histórico**:
+   - Cancelar uma atividade liberta imediatamente a categoria para um novo compromisso, mas a atividade permanece permanentemente no histórico como **Cancelada** e **nunca é considerada concluída**.
+4. **Consistência e Recuperação Realista**:
+   - **1 falha diária**: detetada no dia seguinte; o M apresenta a mensagem contextual (*"Um erro não se justifica. Perdeste um dia. Agora precisas recuperar."*) e sugere uma ação realista (+35% limitado entre +2 e +10 páginas para livros, ou +1 etapa/unidade concreta — nunca compensação exagerada). Ao executar a sessão, o dia fica marcado como **Dia recuperado** e a sequência mantém-se.
+   - **2 falhas consecutivas**: quebram a sequência; o contador atual reinicia a `0`, preservando sempre o recorde histórico no Perfil e no detalhe da atividade.
+5. **Pontuação 0–100 & Transparência**:
+   - Fórmula exata: **Consistência diária (35%) + Execução do tempo planeado (25%) + Progresso concreto (25%) + Notas e reflexão (15%)**.
+   - O cálculo do progresso concreto adapta-se à categoria: páginas para **Livros**, etapas concluídas para **Projetos**, capítulos para **Bíblia**, unidades/módulos para **Aprendizagem** e **Estudo Temático**.
+   - Cada atividade exibe os fatores que fizeram a pontuação subir ou descer e inclui o aviso explícito de que notas/reflexão medem hábito de registo e não certificação de domínio.
+6. **Categoria Livros & Continuidade (3 ou 7 dias)**:
+   - Calcula automaticamente páginas restantes, percentagem concluída, meta diária sugerida, meta de recuperação e desvio face ao ritmo esperado (*"Já estarias na página X..."*).
+   - Nos últimos **3 ou 7 dias** (configurável em Definições) ou a partir de 88% de progresso, o M pergunta qual será o próximo livro / próxima atividade da categoria para evitar intervalos vazios.
+7. **Zero Dados Falsos**:
+   - A aplicação inicia limpa, sem histórico fabricado. Todas as percentagens, sequências, tempo total e competências no Perfil (ex.: *Leitor Implacável*, *Bom em chás*) derivam exclusivamente dos dados reais registados pelo utilizador.
+
+---
+
+## 4. Identidade Visual
+
+- **Direção**: Dark Liquid Glass inspirada em transparências com profundidade, bordas especulares subtis, reflexos de luz suaves e contraste legível (`#06050B` obsidian + roxo sofisticado `#8B5CF6`/`#A78BFA` + acentos cromáticos deliberados por categoria).
+- **Ícone da Aplicação**: Emblema vetorial da letra **M** com inclinação geométrica aproximada de **20 graus para a esquerda**, sombra projetada por baixo, base escura e acabamento luminoso em roxo (`public/icon-192.svg`, `public/icon-512.svg` e `src/components/MLogo.tsx`).
+
+---
+
+## 5. Limitações Conhecidas da Versão PWA (MVP)
+
+De forma transparente para o MVP Android em PWA:
+- **Sem alarmes nativos garantidos em segundo plano**: o sistema operativo Android pode suspender PWAs em segundo plano. O M organiza metas sem obrigar a hora fixa e mantém o cronómetro exato via timestamp, mas alarmes exatos ao minuto requerem futura camada nativa.
+- **Sem widgets nativos no ecrã inicial do Android**: indisponíveis via Web App Manifest padrão; previstos para a fase nativa (Kotlin/Jetpack Glance).
+- **Persistência local ao dispositivo**: os dados não se perdem ao fechar a aplicação nem em modo offline, mas limpar os dados do navegador/Chrome remove o armazenamento local. Por isso o M inclui **Exportar / Importar Backup JSON** em Definições.
+
+---
+
+## 6. Como Executar Localmente e Instalar no Android
+
+### Executar em Desenvolvimento
+```bash
+npm install
+npm run dev
+```
+
+### Compilar para Produção (gera o pacote PWA completo em `dist/`)
+```bash
+npm run build
+npm run preview -- --host
+```
+
+### Instalar no Telemóvel Android
+1. Serve a aplicação compilada (`dist/`) via HTTPS (ex.: Vercel, Netlify, Cloudflare Pages ou servidor local com HTTPS na rede local).
+2. Abre o URL no **Google Chrome** no telemóvel Android.
+3. Toca no menu **⋮** (canto superior direito) → **"Instalar aplicação"** (ou usa o botão **"Instalar no Android"** dentro do menu de três barras do próprio M).
+4. Após a primeira abertura, o Service Worker (`sw.js`) guarda os ficheiros localmente e a aplicação passa a funcionar **offline**, abrindo em ecrã inteiro diretamente do ícone **M** no ecrã inicial.
+
+---
+
+## 7. Correções v1.1 (feedback + Opção A — Vercel)
+
+### Bug corrigido: minutos diários a aceitar 0/negativos
+Os minutos diários (`dailyAvailableMinutes` e `dailyPlannedMinutes`) eram escritos diretamente no estado a partir do slider/input (`Number(e.target.value)` / `Math.max(5, Number(...))`), sem sanitização central. Ao reduzir/apagar o valor, `0`, negativos ou `NaN` podiam entrar no estado e ser persistidos. Correção em três camadas:
+- **`src/services/dailyMinutes.ts`** (novo): `sanitizeDailyAvailableMinutes` (15–240 min) e `sanitizeDailyPlannedMinutes` (5–240 min). Vazios/`null`/`NaN`/`≤ 0` recaem no valor anterior/fallback; restantes são arredondados e limitados.
+- **`src/components/DailyMinutesStepper.tsx`** (novo): campo com botões −/+ de 48px (desativados nos limites) e *draft* local — texto intermédio nunca chega ao estado; a confirmação (blur/Enter/botões) passa sempre pelo sanitizador. Aplicado em Definições, Criar Atividade e Próxima Atividade.
+- **`src/App.tsx` + `src/services/storage.ts`**: `handleUpdateSettings`, criação/ativação de atividades e fila da próxima atividade sanitizam antes de guardar; `sanitizeAppState` limpa ainda dados carregados/importados antigos ao ler e ao persistir.
+
+### Ecrã principal, cor, glass, mobile e acessibilidade
+- **Hierarquia**: a atividade atual domina o ecrã (título maior, barra de progresso mais grossa, único botão roxo **COMEÇAR** em destaque). A "Próxima atividade" passou a secção secundária discreta abaixo de um separador subtil — texto menor/atenuado, sem cartão de destaque nem botões coloridos.
+- **Preto puro estilo RedotPay**: fundo `#000000` totalmente estático (sem blobs animados nem grelha), cartões planos `#0D0D0D`/`#111111`, roxo `#6D28D9` apenas como acento básico (botão primário, progresso, M). A paleta arco-íris por categoria foi uniformizada para tons de violeta em `src/services/accentStyles.ts` (valores antigos de saves são mapeados automaticamente).
+- **Glass reduzido**: blur de 26–32px/saturação elevada/orbes luminosos substituídos por superfícies quase sólidas com blur mínimo (10–12px), borda neutra `white/10` e sombras praticamente removidas — mais legibilidade, menos custo de GPU.
+- **Mobile**: margens laterais de 20px, alvos táteis mínimos de 44px nos controlos principais, textos secundários maiores (13–15px) e contraste neutro (`neutral-400/500` sobre preto) em vez de violeta transparente.
+- **Zoom acessível**: removidos `maximum-scale` e bloqueio de zoom do `<meta viewport>` — o *pinch-to-zoom* funciona; em compensação, os inputs usam 16px no mobile para não dispararem zoom automático ao focar, e existe `:focus-visible` visível.
+- **Movimento reduzido**: `@media (prefers-reduced-motion: reduce)` global (`animation/transition ~0ms` para tudo, incluindo `animate-ping/pulse` do Tailwind) — respeita a definição "remover animações" do Android; os drifts de fundo foram eliminados.
+
+### Deploy na Vercel (Opção A)
+O projeto inclui **`vercel.json`** já configurado (`framework: vite`, `buildCommand: npm run build`, `outputDirectory: dist`, cabeçalhos de cache para `sw.js`/`manifest.json`/ícones). Para publicar:
+1. Importa o repositório na Vercel (New Project → Import) — deteta Vite automaticamente; mantém os comandos do `vercel.json`.
+2. Faz deploy. A PWA fica em HTTPS, condição necessária para instalação no Android e registo do Service Worker.
+3. No Android, abre o URL da Vercel no Chrome → menu **⋮** → **Instalar aplicação**.
