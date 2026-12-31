@@ -12,6 +12,7 @@ import {
   createInitialState,
   loadAppState,
   saveAppState,
+  restoreAppStateFromIndexedDB,
 } from './services/storage';
 import {
   generateId,
@@ -48,6 +49,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export default function App() {
   const [state, setState] = useState<MAppState>(() => loadAppState());
+  const [storageReady, setStorageReady] = useState(false);
   const [todayKey, setTodayKey] = useState<string>(() => toDateKey());
   const [page, setPage] = useState<'home' | 'profile'>('home');
   const [selectedPriorityId, setSelectedPriorityId] = useState<string | null>(null);
