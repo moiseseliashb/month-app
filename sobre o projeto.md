@@ -182,3 +182,11 @@ O projeto inclui **`vercel.json`** já configurado (`framework: vite`, `buildCom
 - A sanitização volta às categorias predefinidas quando todas as categorias importadas são inválidas (não apenas quando a lista está vazia).
 - O Service Worker deixa de devolver indevidamente `index.html` como resposta de recursos estáticos que não estejam em cache quando offline.
 - A auditoria de segurança é um gate do CI: se indicar vulnerabilidades altas/críticas, o merge fica bloqueado até análise e correção compatível.
+
+
+### Auditoria de dependências — correção em curso
+- A auditoria real do CI identificou vulnerabilidades em `vite` (incluindo uma crítica no servidor de desenvolvimento), `browserslist`, `esbuild`, `nanoid`, `postcss`, `semver`, `source-map-js` e `baseline-browser-mapping`.
+- Atualizado o Vite para a versão corretiva indicada pelo próprio relatório de auditoria (`7.3.8`).
+- O workflow atualiza apenas dependências transitivas com correções não-breaking (`npm audit fix --package-lock-only`), regista o lockfile atualizado e volta a instalar com `npm ci`.
+- O gate de segurança exige auditoria sem vulnerabilidades altas/críticas. Não é utilizado `--force`.
+- A integração e publicação ficam condicionadas ao CI completo passar, incluindo a auditoria.
