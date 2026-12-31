@@ -200,3 +200,13 @@ O projeto inclui **`vercel.json`** já configurado (`framework: vite`, `buildCom
 - Testes: 8/8 aprovados.
 - Build Vite de produção: aprovado (Vite 7.3.8).
 - O merge só deve ocorrer após o CI do commit final da branch confirmar novamente estes resultados.
+
+
+### Integração e publicação — 31/12/2026
+- PR #1 integrado por squash na branch `main`.
+- Commit de integração: `d0ba54917bd78cd18d51ec9c545a22ff0183ffd3`.
+- CI final antes da integração: TypeScript aprovado, 8 testes aprovados, auditoria npm com 0 vulnerabilidades e build de produção aprovado.
+- Vercel: deployment de produção gerado a partir de `main` e estado final **READY**.
+- Aliases de produção atribuídos: `month-app.vercel.app`, `month-app-info-ao.vercel.app` e `month-app-git-main-info-ao.vercel.app`.
+- Proteção SSO mantida apenas para previews; produção não exige autenticação da equipa.
+- A verificação automatizada externa não conseguiu abrir a página por HTTP, portanto a disponibilidade pública deve ser confirmada também no navegador real e no dispositivo Android.
