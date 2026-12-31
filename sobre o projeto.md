@@ -247,3 +247,6 @@ O projeto inclui **`vercel.json`** já configurado (`framework: vite`, `buildCom
 - Dados locais antigos continuam no armazenamento do navegador; ainda não foi feita qualquer migração, alteração de UI, ligação Firebase ou escrita remota.
 - Próximo bloqueio operacional: o proprietário deve criar o projeto Firebase no Console e fornecer a configuração da aplicação Web (apiKey, authDomain, projectId, appId e demais campos disponibilizados). Estes valores de configuração Web não são credenciais administrativas; nunca fornecer service account/private key.
 - A quota gratuita não é garantia de custo zero em qualquer cenário: recursos específicos exigem Blaze e o consumo acima das quotas gratuitas pode exigir faturação. Confirmar plano/alertas antes de ativar funcionalidades pagas.
+
+- Região recomendada para a base Firestore: `africa-south1` (Johannesburgo), a região africana disponível e geograficamente mais próxima de Angola na lista oficial. A localização da base Firestore é uma decisão permanente e não pode ser alterada depois de provisionada; confirmar esta escolha antes de clicar em Criar.
+- Para a primeira versão, usar autenticação por e-mail/senha (sem autenticação SMS/telefone, que tem tarifação própria) e manter o projeto no plano Spark. Não ativar Cloud Functions nem associar faturação nesta fase.
