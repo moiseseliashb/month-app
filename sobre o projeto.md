@@ -138,3 +138,39 @@ O projeto inclui **`vercel.json`** já configurado (`framework: vite`, `buildCom
 1. Importa o repositório na Vercel (New Project → Import) — deteta Vite automaticamente; mantém os comandos do `vercel.json`.
 2. Faz deploy. A PWA fica em HTTPS, condição necessária para instalação no Android e registo do Service Worker.
 3. No Android, abre o URL da Vercel no Chrome → menu **⋮** → **Instalar aplicação**.
+
+
+---
+
+## 8. Estabilização v1.2 — branch `chore/stability-storage-ci`
+
+### Persistência e recuperação
+- Mantido o `localStorage` como cópia síncrona principal para não bloquear a abertura da aplicação.
+- Adicionado espelho independente em **IndexedDB** (`m-app-storage`), atualizado sempre que o estado é guardado.
+- No arranque, o M tenta recuperar o último snapshot do IndexedDB apenas quando a cópia principal está ausente ou inválida; a hidratação termina antes de permitir uma nova gravação, evitando sobrescrever prematuramente a cópia recuperável.
+- Dados JSON corrompidos no `localStorage` são preservados em `m_app_state_recovery_v1` antes de iniciar o estado seguro.
+- A gravação continua a funcionar se o `localStorage` estiver indisponível, usando o espelho IndexedDB quando suportado pelo navegador.
+- Limitação: IndexedDB e localStorage continuam locais ao dispositivo/origem. Não substituem sincronização remota nem backup externo; o utilizador deve continuar a exportar backups periodicamente.
+
+### Importação e integridade
+- Backups passam por validação estrutural antes de serem aceites.
+- Estado importado é normalizado através de `sanitizeAppState`, incluindo minutos, coleções, sessão ativa e definições.
+- Categorias predefinidas são repostas se um backup vier sem categorias.
+- Estruturas inválidas deixam de entrar diretamente no estado React.
+
+### PWA e atualização
+- Cache do Service Worker atualizado para `m-app-shell-v3`, forçando substituição do cache antigo.
+- Navegações usam estratégia network-first, permitindo receber o HTML mais recente após um deploy e mantendo fallback offline.
+- Recursos estáticos usam cache-first com atualização em segundo plano.
+- `index.html` recebe `Cache-Control: public, max-age=0, must-revalidate` na Vercel.
+
+### Qualidade automatizada
+- Adicionados testes unitários para importação/sanitização e regras de consistência.
+- Scripts `npm run typecheck` e `npm test`.
+- Workflow GitHub Actions executa TypeScript, testes e build em Node 22 para pushes na branch de manutenção e pull requests para `main`.
+- A execução efetiva dos testes e build deve ser confirmada no resultado do GitHub Actions após o push; a criação dos testes, por si só, não significa que passaram.
+
+### Vercel
+- Configuração do projeto ajustada para Node.js 22.x, versão LTS suportada e compatível com Vite 7.
+- SSO Protection alterada de `all_except_custom_domains` para `preview`: previews continuam protegidos, enquanto os deployments de produção deixam de exigir autenticação da equipa. O domínio público de produção mantém-se acessível.
+- Esta alteração não desativa a proteção de previews nem cria autenticação própria para dados pessoais. O M continua a guardar dados localmente no dispositivo.
