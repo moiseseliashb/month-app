@@ -94,10 +94,21 @@ export default function App() {
     []
   );
 
-  // Persist every state change immediately to localStorage
+  // Restore the independent IndexedDB copy before the first write can replace it.
   useEffect(() => {
-    saveAppState(state);
-  }, [state]);
+    let cancelled = false;
+    void restoreAppStateFromIndexedDB().then((restored) => {
+      if (cancelled) return;
+      if (restored) setState(restored);
+      setStorageReady(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Keep a synchronous local copy and an independent IndexedDB snapshot.
+  useEffect(() => {
+    if (storageReady) saveAppState(state);
+  }, [state, storageReady]);
 
   // Keep todayKey fresh across midnight
   useEffect(() => {
